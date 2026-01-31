@@ -1,0 +1,11 @@
+{
+  "name": "contracts",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "test": "forge test",
+    "build": "forge build",
+    "deploy:local": "forge script script/Deploy.s.sol:DeployScript --rpc-url localhost --broadcast",
+    "deploy:testnet": "forge script script/Deploy.s.sol:DeployScript --rpc-url arbitrum-sepolia --broadcast --verify"
+  }
+}

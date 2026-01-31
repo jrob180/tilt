@@ -1,0 +1,103 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 240 20% 99%;
+    --foreground: 240 10% 10%;
+    --card: 0 0% 100%;
+    --card-foreground: 240 10% 10%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 10% 10%;
+    --primary: 262 83% 58%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 220 14% 96%;
+    --secondary-foreground: 240 10% 10%;
+    --muted: 220 14% 96%;
+    --muted-foreground: 240 5% 46%;
+    --accent: 262 83% 58%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 240 6% 90%;
+    --input: 240 6% 90%;
+    --ring: 262 83% 58%;
+    --radius: 0.75rem;
+    --long: 142 76% 36%;
+    --long-foreground: 0 0% 98%;
+    --short: 0 84.2% 60.2%;
+    --short-foreground: 0 0% 98%;
+  }
+
+  .dark {
+    --background: 240 10% 8%;
+    --foreground: 240 5% 96%;
+    --card: 240 8% 12%;
+    --card-foreground: 240 5% 96%;
+    --popover: 240 8% 12%;
+    --popover-foreground: 240 5% 96%;
+    --primary: 262 83% 58%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 240 5% 20%;
+    --secondary-foreground: 240 5% 96%;
+    --muted: 240 5% 20%;
+    --muted-foreground: 240 5% 64%;
+    --accent: 262 83% 58%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 62% 30%;
+    --destructive-foreground: 240 5% 96%;
+    --border: 240 6% 20%;
+    --input: 240 6% 20%;
+    --ring: 262 83% 58%;
+    --long: 142 76% 36%;
+    --long-foreground: 0 0% 98%;
+    --short: 0 84.2% 60.2%;
+    --short-foreground: 0 0% 98%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+    background: linear-gradient(to bottom, hsl(var(--background)), hsl(240 15% 97%));
+    min-height: 100vh;
+  }
+  .dark body {
+    background: linear-gradient(to bottom, hsl(var(--background)), hsl(240 10% 5%));
+  }
+}
+
+@layer components {
+  .market-card-long {
+    @apply bg-gradient-to-br from-emerald-500/10 to-emerald-600/5 border-emerald-500/20;
+  }
+  .market-card-short {
+    @apply bg-gradient-to-br from-rose-500/10 to-rose-600/5 border-rose-500/20;
+  }
+  .gradient-text {
+    @apply bg-clip-text text-transparent bg-gradient-to-r from-purple-600 to-pink-600;
+  }
+  .glass-card {
+    @apply backdrop-blur-xl bg-white/80 dark:bg-gray-900/80 border border-white/20 dark:border-gray-800/50;
+  }
+}
+
+/* Soften button appearance with transparency */
+@layer components {
+  .btn-primary {
+    background-color: hsl(var(--primary) / 0.85);
+  }
+  .btn-primary:hover {
+    background-color: hsl(var(--primary) / 0.95);
+  }
+  .bg-primary {
+    background-color: hsl(var(--primary) / 0.85) !important;
+  }
+  .bg-primary\/10 {
+    background-color: hsl(var(--primary) / 0.08) !important;
+  }
+}
