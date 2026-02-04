@@ -6,23 +6,16 @@
   },
   "31337": {
     "chainName": "localhost",
-    "usdc": "0xCf7Ed3AccA5a467e9e704C703E8D87F634fB0Fc9",
+    "usdc": "0x1c814DB502515ab942B389966418Fe7141615f0e",
     "markets": [
       {
-        "id": "vodafone-idea",
-        "name": "Vodafone Idea",
-        "symbol": "VI.NSE",
-        "description": "Indian Telecom Stock",
-        "priceOracle": "0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9",
-        "market": "0x5FC8d32690cc91D4c39d9d3abcBD16989F875707"
-      },
-      {
-        "id": "yesbank",
-        "name": "Yes Bank",
-        "symbol": "YESBANK",
-        "description": "Indian Banking Stock",
-        "priceOracle": "0xFC4EE541377F3b6641c23CBE82F6f04388290421",
-        "market": "0x20d7B364E8Ed1F4260b5B90C41c2deC3C1F6D367"
+        "id": "spy",
+        "name": "SPY",
+        "symbol": "SPY",
+        "description": "S&P 500 ETF",
+        "priceOracle": "0x42471F165eEF8472514Ea90af02c5BdEB25109Ab",
+        "market": "0x4ecFF036EfCeC2496E8d7848908b4799D6e2C460",
+        "version": "v3"
       }
     ]
   },

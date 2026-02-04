@@ -62,12 +62,16 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground antialiased;
     background: linear-gradient(to bottom, hsl(var(--background)), hsl(240 15% 97%));
     min-height: 100vh;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   }
   .dark body {
     background: linear-gradient(to bottom, hsl(var(--background)), hsl(240 10% 5%));
+  }
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-semibold tracking-tight;
   }
 }
 
@@ -101,3 +105,12 @@
     background-color: hsl(var(--primary) / 0.08) !important;
   }
 }
+
+/* Force hover text on custom buttons so shadcn variant doesn't override */
+.btn-secondary-custom:hover {
+  color: hsl(var(--primary)) !important;
+}
+.btn-primary-custom:hover {
+  color: hsl(var(--primary-foreground)) !important;
+}
+

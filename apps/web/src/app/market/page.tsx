@@ -19,7 +19,7 @@ export default function MarketPage() {
         <div className="space-y-6">
           <MarketOverview />
           
-          <div className="grid lg:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 gap-6">
             <PositionPanel />
             <TradingPanel />
           </div>

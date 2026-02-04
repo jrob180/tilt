@@ -2,6 +2,7 @@ import { Address } from "viem";
 import deployments from "@/config/deployments.json";
 import TiltMarketAbi from "@/config/abis/TiltMarket.json";
 import TiltMarketV2Abi from "@/config/abis/TiltMarketV2.json";
+import TiltMarketV3Abi from "@/config/abis/TiltMarketV3.json";
 import MockUSDCAbi from "@/config/abis/MockUSDC.json";
 import MockPythAbi from "@/config/abis/MockPyth.json";
 import PriceOracleAbi from "@/config/abis/PriceOracle.json";
@@ -13,6 +14,7 @@ export interface Market {
   description: string;
   priceOracle: Address;
   market: Address;
+  version?: string;
 }
 
 export function getDeployment(chainId: number) {
@@ -52,10 +54,14 @@ export function getContracts(chainId: number, marketId?: string) {
     throw new Error(`No markets deployed on chain ${chainId}`);
   }
 
+  // Determine which ABI to use
+  const marketAbi = market.version === "v3" ? TiltMarketV3Abi : TiltMarketV2Abi;
+  const version = market.version === "v3" ? "v3" as const : "v2" as const;
+
   return {
     tiltMarket: {
       address: market.market as Address,
-      abi: TiltMarketV2Abi,
+      abi: marketAbi,
     },
     usdc: {
       address: deployment.usdc as Address,
@@ -69,8 +75,8 @@ export function getContracts(chainId: number, marketId?: string) {
     marketName: market.name,
     marketSymbol: market.symbol,
     marketDescription: market.description,
-    version: "v2" as const,
+    version,
   };
 }
 
-export { TiltMarketAbi, TiltMarketV2Abi, MockUSDCAbi, MockPythAbi, PriceOracleAbi };
+export { TiltMarketAbi, TiltMarketV2Abi, TiltMarketV3Abi, MockUSDCAbi, MockPythAbi, PriceOracleAbi };

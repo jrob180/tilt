@@ -55,6 +55,24 @@
   },
   {
     "type": "function",
+    "name": "depositAndOpenPosition",
+    "inputs": [
+      {
+        "name": "amount",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "direction",
+        "type": "uint8",
+        "internalType": "enum TiltMarketV2.Direction"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "deposits",
     "inputs": [
       {

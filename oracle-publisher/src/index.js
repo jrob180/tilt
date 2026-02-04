@@ -15,6 +15,11 @@ const config = {
   // Multiple markets configuration
   markets: [
     {
+      name: 'SPY',
+      symbol: 'SPY',
+      oracleAddress: process.env.SPY_ORACLE_ADDRESS,
+    },
+    {
       name: 'Vodafone Idea',
       symbol: 'IDEA.NS',
       oracleAddress: process.env.VI_ORACLE_ADDRESS,
@@ -49,6 +54,7 @@ const logger = winston.createLogger({
 const ORACLE_ABI = [
   'function updatePrice(int64 _price, uint256 _timestamp) external',
   'function getPrice() external view returns (int64 price, uint256 timestamp)',
+  'function getPriceUnsafe() external view returns (int64 price, uint256 timestamp)',
   'function latestPrice() external view returns (int64 price, uint256 timestamp, uint256 blockNumber)'
 ];
 
@@ -69,13 +75,18 @@ async function fetchYahooFinance(symbol) {
     const result = response.data.chart.result[0];
     const quote = result.meta.regularMarketPrice;
     
-    logger.info(`Yahoo Finance: ₹${quote.toFixed(2)}`);
+    // Format currency based on symbol
+    const currency = symbol.includes('.NS') ? '₹' : '$';
+    logger.info(`Yahoo Finance: ${currency}${quote.toFixed(2)}`);
     return quote;
   } catch (error) {
     logger.error('Yahoo Finance fetch failed:', error.message);
-    // For demo purposes, generate a realistic price around ₹12-14
-    const demoPrice = 12.5 + (Math.random() * 2 - 1); // Random between 11.5 and 13.5
-    logger.warn(`Using demo price: ₹${demoPrice.toFixed(2)}`);
+    // For demo purposes, generate a realistic price based on symbol
+    const currency = symbol.includes('.NS') ? '₹' : '$';
+    const basePrice = symbol.includes('.NS') ? 12.5 : 570.0;
+    const variance = symbol.includes('.NS') ? 1.0 : 5.0;
+    const demoPrice = basePrice + (Math.random() * variance * 2 - variance);
+    logger.warn(`Using demo price: ${currency}${demoPrice.toFixed(2)}`);
     return demoPrice;
   }
 }
@@ -124,7 +135,8 @@ async function fetchPrice(symbol) {
   // Compute median (simple average for now)
   const medianPrice = prices.reduce((a, b) => a + b, 0) / prices.length;
 
-  logger.info(`[${symbol}] Final price (median of ${prices.length} sources): ₹${medianPrice.toFixed(2)}`);
+  const currency = symbol.includes('.NS') ? '₹' : '$';
+  logger.info(`[${symbol}] Final price (median of ${prices.length} sources): ${currency}${medianPrice.toFixed(2)}`);
 
   return medianPrice;
 }
@@ -155,6 +167,53 @@ function validatePriceChange(oldPrice, newPrice) {
   return true;
 }
 
+// ============ Nonce Manager ============
+
+// Manages nonces for parallel transactions from the same wallet
+class NonceManager {
+  constructor() {
+    this.currentNonce = null;
+    this.pendingNonces = new Set();
+    this.lock = Promise.resolve();
+  }
+
+  async getNextNonce(provider, address) {
+    // Wait for any pending nonce allocation
+    await this.lock;
+    
+    // Create a new lock for this allocation
+    let releaseLock;
+    this.lock = new Promise(resolve => { releaseLock = resolve; });
+
+    try {
+      // Initialize nonce from chain if not set
+      if (this.currentNonce === null) {
+        this.currentNonce = await provider.getTransactionCount(address, 'pending');
+      }
+
+      const nonce = this.currentNonce;
+      this.currentNonce++;
+      this.pendingNonces.add(nonce);
+
+      return nonce;
+    } finally {
+      releaseLock();
+    }
+  }
+
+  confirmNonce(nonce) {
+    this.pendingNonces.delete(nonce);
+  }
+
+  async reset(provider, address) {
+    this.currentNonce = await provider.getTransactionCount(address, 'pending');
+    this.pendingNonces.clear();
+  }
+}
+
+// Global nonce manager (shared across all publishers using same wallet)
+const nonceManager = new NonceManager();
+
 // ============ Oracle Publisher ============
 
 class OraclePublisher {
@@ -162,6 +221,7 @@ class OraclePublisher {
     this.marketName = marketConfig.name;
     this.symbol = marketConfig.symbol;
     this.oracleAddress = marketConfig.oracleAddress;
+    this.currency = this.symbol.includes('.NS') ? '₹' : '$';
     
     this.provider = new ethers.JsonRpcProvider(config.rpcUrl);
     this.wallet = new ethers.Wallet(config.privateKey, this.provider);
@@ -184,11 +244,11 @@ class OraclePublisher {
     logger.info(`Symbol: ${this.symbol}`);
     logger.info('='.repeat(60));
 
-    // Read current on-chain price
+    // Read current on-chain price (use unsafe to avoid staleness check)
     try {
-      const [onChainPrice] = await this.oracle.getPrice();
+      const [onChainPrice] = await this.oracle.getPriceUnsafe();
       this.currentOnChainPrice = Number(onChainPrice) / 1e8;
-      logger.info(`[${this.marketName}] Current on-chain price: ₹${this.currentOnChainPrice.toFixed(2)}`);
+      logger.info(`[${this.marketName}] Current on-chain price: ${this.currency}${this.currentOnChainPrice.toFixed(2)}`);
     } catch (error) {
       logger.warn(`[${this.marketName}] Could not read on-chain price, starting fresh`);
     }
@@ -211,7 +271,7 @@ class OraclePublisher {
       // Get current on-chain price
       if (this.currentOnChainPrice === null) {
         try {
-          const [onChainPrice] = await this.oracle.getPrice();
+          const [onChainPrice] = await this.oracle.getPriceUnsafe();
           this.currentOnChainPrice = Number(onChainPrice) / 1e8;
         } catch (error) {
           // First update, use target as starting point
@@ -229,27 +289,40 @@ class OraclePublisher {
       if (percentChange > 0.08) {
         const maxChange = this.currentOnChainPrice * 0.08; // 8% max per update
         priceToPublish = this.currentOnChainPrice + (priceDiff > 0 ? maxChange : -maxChange);
-        logger.info(`[${this.marketName}] Large price change detected. Gradual update: ₹${this.currentOnChainPrice.toFixed(2)} → ₹${priceToPublish.toFixed(2)} (target: ₹${targetPrice.toFixed(2)})`);
+        logger.info(`[${this.marketName}] Large price change detected. Gradual update: ${this.currency}${this.currentOnChainPrice.toFixed(2)} → ${this.currency}${priceToPublish.toFixed(2)} (target: ${this.currency}${targetPrice.toFixed(2)})`);
       } else {
-        logger.info(`[${this.marketName}] Normal update: ₹${this.currentOnChainPrice.toFixed(2)} → ₹${priceToPublish.toFixed(2)}`);
+        logger.info(`[${this.marketName}] Normal update: ${this.currency}${this.currentOnChainPrice.toFixed(2)} → ${this.currency}${priceToPublish.toFixed(2)}`);
       }
 
       const priceInt64 = priceToInt64(priceToPublish);
       const timestamp = Math.floor(Date.now() / 1000);
 
-      // Update price on blockchain
-      logger.info(`[${this.marketName}] Publishing price: ₹${priceToPublish.toFixed(2)} (${priceInt64})`);
+      // Update price on blockchain with manual nonce management
+      logger.info(`[${this.marketName}] Publishing price: ${this.currency}${priceToPublish.toFixed(2)} (${priceInt64})`);
       
-      const tx = await this.oracle.updatePrice(priceInt64, timestamp);
-      logger.info(`[${this.marketName}] Transaction sent: ${tx.hash}`);
+      // Get next nonce from shared manager
+      const nonce = await nonceManager.getNextNonce(this.provider, this.wallet.address);
+      
+      try {
+        const tx = await this.oracle.updatePrice(priceInt64, timestamp, { nonce });
+        logger.info(`[${this.marketName}] Transaction sent: ${tx.hash} (nonce: ${nonce})`);
 
-      const receipt = await tx.wait();
-      logger.info(`[${this.marketName}] ✅ Transaction confirmed in block ${receipt.blockNumber}`);
-      logger.info(`[${this.marketName}] Gas used: ${receipt.gasUsed.toString()}`);
+        const receipt = await tx.wait();
+        logger.info(`[${this.marketName}] ✅ Transaction confirmed in block ${receipt.blockNumber}`);
+        logger.info(`[${this.marketName}] Gas used: ${receipt.gasUsed.toString()}`);
 
-      // Update our tracking
-      this.currentOnChainPrice = priceToPublish;
-      this.lastPrice = priceToPublish;
+        // Confirm nonce was used
+        nonceManager.confirmNonce(nonce);
+
+        // Update our tracking
+        this.currentOnChainPrice = priceToPublish;
+        this.lastPrice = priceToPublish;
+      } catch (error) {
+        // If transaction fails, reset nonce manager to resync with chain
+        logger.warn(`[${this.marketName}] Transaction failed, resetting nonce manager`);
+        await nonceManager.reset(this.provider, this.wallet.address);
+        throw error;
+      }
 
       logger.info(`[${this.marketName}] === Price Update Cycle Complete ===\n`);
 

@@ -101,6 +101,29 @@ contract TiltMarketV2 is ReentrancyGuard {
         emit PositionOpened(msg.sender, direction, size, currentPrice);
     }
 
+    function depositAndOpenPosition(uint256 amount, Direction direction) external nonReentrant {
+        if (amount == 0) revert InvalidAmount();
+        if (direction == Direction.NONE) revert InvalidAmount();
+        if (positions[msg.sender].direction != Direction.NONE) revert PositionAlreadyOpen();
+
+        // Transfer USDC from user
+        usdc.safeTransferFrom(msg.sender, address(this), amount);
+        
+        // Get current price
+        (int64 currentPrice, ) = priceOracle.getPrice();
+
+        // Open position directly (no need to deposit to balance first)
+        positions[msg.sender] = Position({
+            size: amount,
+            direction: direction,
+            entryPrice: currentPrice,
+            timestamp: block.timestamp
+        });
+
+        emit Deposited(msg.sender, amount);
+        emit PositionOpened(msg.sender, direction, amount, currentPrice);
+    }
+
     function closePosition() external nonReentrant {
         Position memory pos = positions[msg.sender];
         if (pos.direction == Direction.NONE) revert NoPosition();
